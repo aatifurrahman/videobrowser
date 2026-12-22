@@ -1,0 +1,108 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+
+START=96
+STOP=10
+
+NAME="videobrowser"
+PIDFILE="/var/run/${NAME}.pid"
+
+is_mounted() {
+	local target="$1"
+	awk -v t="$target" '
+		{
+			mp = $2
+			gsub(/\\040/, " ", mp)
+			if (t == mp || index(t, mp "/") == 1) {
+				if (length(mp) > best_len) {
+					best_len = length(mp)
+					best_mp = mp
+					best_fs = $3
+				}
+			}
+		}
+		END {
+			if (best_len == 0) exit 1
+			if (index(t, "/mnt/") == 1 && (best_mp == "/" || best_fs == "overlay" || best_fs == "rootfs" || best_fs == "tmpfs" || best_fs == "squashfs")) exit 1
+			exit 0
+		}
+	' /proc/mounts 2>/dev/null
+}
+
+start_service() {
+	local enabled bind port root data_dir binary keep_name removable_name keep_mode preserve_dirs full_hash pin mem_limit
+
+	config_load "$NAME"
+	config_get_bool enabled main enabled 1
+	[ "$enabled" -eq 1 ] || return 0
+
+	config_get bind main bind '0.0.0.0'
+	config_get port main port '4004'
+	config_get root main root '/mnt/media'
+	config_get data_dir main data_dir '/mnt/media/.videobrowser'
+	config_get binary main binary '/mnt/media/.videobrowser/videobrowser'
+	config_get keep_name main keep_name 'kept'
+	config_get removable_name main removable_name 'removable'
+	config_get keep_mode main keep_mode 'move'
+	config_get_bool preserve_dirs main preserve_dirs 0
+	config_get_bool full_hash main full_hash 1
+	config_get pin main pin ''
+	config_get mem_limit main mem_limit '64MiB'
+
+	if ! is_mounted "$root"; then
+		logger -t "$NAME" "Media root $root is not mounted yet; waiting for block hotplug."
+		return 0
+	fi
+	if ! is_mounted "$data_dir"; then
+		logger -t "$NAME" "Data dir $data_dir is not mounted yet; waiting for block hotplug."
+		return 0
+	fi
+	if [ ! -x "$binary" ]; then
+		logger -t "$NAME" "Binary $binary not found; install it from LuCI -> Services -> Video Browser."
+		return 0
+	fi
+
+	procd_open_instance
+	procd_set_param env GOMEMLIMIT="$mem_limit" GOGC="50"
+	procd_set_param command "$binary" serve \
+		-listen "${bind}:${port}" \
+		-root "$root" \
+		-data-dir "$data_dir" \
+		-keep-name "$keep_name" \
+		-removable-name "$removable_name" \
+		-keep-mode "$keep_mode" \
+		-preserve-dirs="$([ "$preserve_dirs" -eq 1 ] && echo true || echo false)" \
+		-full-hash="$([ "$full_hash" -eq 1 ] && echo true || echo false)" \
+		-pin "$pin" \
+		-require-mount=true
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param pidfile "$PIDFILE"
+	procd_close_instance
+}
+
+stop_service() {
+	logger -t "$NAME" "Stopping ${NAME}"
+}
+
+service_triggers() {
+	procd_add_reload_trigger "$NAME"
+}
+
+EXTRA_COMMANDS="status"
+EXTRA_HELP="        status  Print the service status"
+
+is_running() {
+	[ -s "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null
+}
+
+status() {
+	if is_running; then
+		echo "Running"
+	else
+		echo "Stopped"
+		exit 1
+	fi
+}

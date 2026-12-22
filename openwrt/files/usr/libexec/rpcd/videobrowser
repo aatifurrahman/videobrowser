@@ -1,0 +1,174 @@
+#!/bin/sh
+# rpcd plugin for LuCI -> Services -> Video Browser
+
+PIDFILE="/var/run/videobrowser.pid"
+
+json_esc() {
+	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/ /g'
+}
+
+is_mounted() {
+	local target="$1"
+	awk -v t="$target" '
+		{
+			mp = $2
+			gsub(/\\040/, " ", mp)
+			if (t == mp || index(t, mp "/") == 1) {
+				if (length(mp) > best_len) {
+					best_len = length(mp)
+					best_mp = mp
+					best_fs = $3
+				}
+			}
+		}
+		END {
+			if (best_len == 0) exit 1
+			if (index(t, "/mnt/") == 1 && (best_mp == "/" || best_fs == "overlay" || best_fs == "rootfs" || best_fs == "tmpfs" || best_fs == "squashfs")) exit 1
+			exit 0
+		}
+	' /proc/mounts 2>/dev/null
+}
+
+cmd_browse() {
+	local req="$1"
+	if [ -z "$req" ]; then
+		# List mounted USB/SCSI partitions under /mnt/
+		printf '{"path":"","parent":"","dirs":['
+		first=1
+		awk '$1 ~ /^\/dev\/sd[a-z][0-9]*$/ { mp=$2; gsub(/\\040/, " ", mp); print mp }' /proc/mounts 2>/dev/null | sort | while IFS= read -r mp; do
+			[ "$first" -eq 1 ] && first=0 || printf ','
+			printf '{"name":"%s","path":"%s"}' "$(json_esc "$mp")" "$(json_esc "$mp")"
+		done
+		printf ']}\n'
+		return 0
+	fi
+	# Restrict browsing strictly to /mnt/*
+	case "$req" in
+		/mnt/*|/mnt) ;;
+		*) printf '{"error":"only /mnt paths allowed","dirs":[]}\n'; return 0 ;;
+	esac
+	case "$req" in
+		*..*|*\"*|*\$*) printf '{"error":"invalid path","dirs":[]}\n'; return 0 ;;
+	esac
+	if [ ! -d "$req" ]; then
+		printf '{"error":"directory not found","dirs":[]}\n'
+		return 0
+	fi
+	parent="$(dirname "$req")"
+	[ "$req" = "/mnt" ] && parent=""
+	printf '{"path":"%s","parent":"%s","dirs":[' "$(json_esc "$req")" "$(json_esc "$parent")"
+	first=1
+	for d in "$req"/* "$req"/.*; do
+		[ -d "$d" ] || continue
+		name="${d##*/}"
+		case "$name" in
+			.|..|.Trash-*|lost+found) continue ;;
+		esac
+		[ "$first" -eq 1 ] && first=0 || printf ','
+		printf '{"name":"%s","path":"%s"}' "$(json_esc "$name")" "$(json_esc "$d")"
+	done
+	printf ']}\n'
+}
+
+case "$1" in
+	list)
+		echo '{ "status": {}, "disks": {}, "browse": { "path": "str" }, "action": { "cmd": "str" }, "eject": { "disk": "str" }, "remount": {}, "install": { "version": "str" } }'
+		;;
+	call)
+		case "$2" in
+			disks)
+				/usr/bin/hdd-eject.sh status
+				;;
+			browse)
+				read -r input
+				req="$(printf '%s' "$input" | jsonfilter -e '@.path' 2>/dev/null)"
+				cmd_browse "$req"
+				;;
+			eject)
+				read -r input
+				disk="$(printf '%s' "$input" | jsonfilter -e '@.disk' 2>/dev/null)"
+				/usr/bin/hdd-eject.sh eject "$disk"
+				;;
+			remount)
+				/usr/bin/hdd-eject.sh remount
+				;;
+			install)
+				read -r input
+				ver="$(printf '%s' "$input" | jsonfilter -e '@.version' 2>/dev/null)"
+				ver="${ver:-latest}"
+				binary="$(uci -q get videobrowser.main.binary)"
+				repo="$(uci -q get videobrowser.main.release_repo)"
+				/usr/bin/videobrowser-install.sh "${binary:-/mnt/media/.videobrowser/videobrowser}" "${repo:-aatifurrahman/videobrowser}" "$ver"
+				;;
+			status)
+				enabled="$(uci -q get videobrowser.main.enabled)"
+				bind="$(uci -q get videobrowser.main.bind)"
+				port="$(uci -q get videobrowser.main.port)"
+				root="$(uci -q get videobrowser.main.root)"
+				data_dir="$(uci -q get videobrowser.main.data_dir)"
+				binary="$(uci -q get videobrowser.main.binary)"
+				repo="$(uci -q get videobrowser.main.release_repo)"
+				bind="${bind:-0.0.0.0}"
+				port="${port:-4004}"
+				root="${root:-/mnt/media}"
+				data_dir="${data_dir:-/mnt/media/.videobrowser}"
+				binary="${binary:-/mnt/media/.videobrowser/videobrowser}"
+				repo="${repo:-aatifurrahman/videobrowser}"
+
+				running=false
+				pid=0
+				rss_kb=0
+				if [ -s "$PIDFILE" ]; then
+					p="$(cat "$PIDFILE" 2>/dev/null)"
+					if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
+						running=true
+						pid="$p"
+						rss_kb="$(awk '/^VmRSS:/{print $2; exit}' "/proc/$p/status" 2>/dev/null)"
+						rss_kb="${rss_kb:-0}"
+					fi
+				fi
+
+				mounted=false
+				is_mounted "$root" && is_mounted "$data_dir" && mounted=true
+
+				bin_present=false
+				bin_version=""
+				if [ -x "$binary" ]; then
+					bin_present=true
+					bin_version="$("$binary" version 2>/dev/null | head -n 1 || true)"
+				fi
+
+				idx_present=false
+				[ -f "${data_dir}/index.json" ] && idx_present=true
+
+				thumbs=0
+				if [ -d "${data_dir}/thumbs" ]; then
+					thumbs="$(find "${data_dir}/thumbs" -maxdepth 1 -name '*.jpg' 2>/dev/null | wc -l | tr -d ' ')"
+				fi
+
+				url_host="$bind"
+				[ "$url_host" = "0.0.0.0" ] && url_host="$(uci -q get network.lan.ipaddr | cut -d/ -f1)"
+				url_host="${url_host:-192.168.1.1}"
+
+				printf '{"enabled":%s,"running":%s,"pid":%s,"rss_kb":%s,"mounted":%s,"bin_present":%s,"bin_version":"%s","idx_present":%s,"thumbs":%s,"root":"%s","data_dir":"%s","binary":"%s","release_repo":"%s","url":"http://%s:%s"}\n' \
+					"$([ "${enabled:-0}" = "1" ] && echo true || echo false)" \
+					"$running" "$pid" "$rss_kb" "$mounted" "$bin_present" "$(json_esc "$bin_version")" "$idx_present" "${thumbs:-0}" \
+					"$(json_esc "$root")" "$(json_esc "$data_dir")" "$(json_esc "$binary")" "$(json_esc "$repo")" \
+					"$(json_esc "$url_host")" "$(json_esc "$port")"
+				;;
+			action)
+				read -r input
+				cmd="$(printf '%s' "$input" | jsonfilter -e '@.cmd' 2>/dev/null)"
+				case "$cmd" in
+					start|stop|restart)
+						/etc/init.d/videobrowser "$cmd" >/dev/null 2>&1
+						echo '{"ok":true}'
+						;;
+					*)
+						echo '{"ok":false,"error":"invalid action"}'
+						;;
+				esac
+				;;
+		esac
+		;;
+esac

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Auto-start ksmbd (if enabled) and videobrowser when USB storage mounts.
+
+[ "$ACTION" = "add" ] || [ "$ACTION" = "mount" ] || exit 0
+[ -x /etc/init.d/videobrowser ] || exit 0
+
+enabled="$(uci -q get videobrowser.main.enabled)"
+binary="$(uci -q get videobrowser.main.binary)"
+binary="${binary:-/mnt/media/.videobrowser/videobrowser}"
+
+(
+	sleep 2
+	if [ -x /etc/init.d/ksmbd ] && /etc/init.d/ksmbd enabled >/dev/null 2>&1; then
+		/etc/init.d/ksmbd running >/dev/null 2>&1 || /etc/init.d/ksmbd start >/dev/null 2>&1 || true
+	fi
+	if [ "${enabled:-0}" = "1" ] && [ -x "$binary" ] && ! /etc/init.d/videobrowser status >/dev/null 2>&1; then
+		logger -t videobrowser "Block event ($ACTION $DEVNAME): starting videobrowser"
+		/etc/init.d/videobrowser start
+	fi
+) &

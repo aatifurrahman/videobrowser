@@ -1,0 +1,17 @@
+{
+	"luci-app-videobrowser": {
+		"description": "Grant access to Video Browser service, HDD picker, binary installer, and safe eject",
+		"read": {
+			"uci": [ "videobrowser" ],
+			"ubus": {
+				"videobrowser": [ "status", "disks", "browse" ]
+			}
+		},
+		"write": {
+			"uci": [ "videobrowser" ],
+			"ubus": {
+				"videobrowser": [ "action", "eject", "remount", "install" ]
+			}
+		}
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"admin/services/videobrowser": {
+		"title": "Video Browser",
+		"order": 21,
+		"action": {
+			"type": "view",
+			"path": "videobrowser"
+		},
+		"depends": {
+			"acl": [ "luci-app-videobrowser" ]
+		}
+	}
+}

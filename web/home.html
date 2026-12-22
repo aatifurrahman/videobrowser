@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0e">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Video Browser</title>
+<style>
+:root{--bg:#0a0a0e;--surf:#14141b;--surf2:#1d1d27;--bd:#282835;--accent:#ff3b5c;--ok:#34d399;--warn:#f59e0b;--bm:#60a5fa;--txt:#f5f5f7;--dim:#a1a1b5;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--txt);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:calc(18px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom))}
+main{max-width:860px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand h1{font-size:20px;letter-spacing:-.02em;line-height:1.15}
+.brand small{color:var(--dim);font-size:12px;display:block}
+.ver{font-size:11.5px;color:var(--dim);background:var(--surf2);border:1px solid var(--bd);padding:3px 9px;border-radius:99px}
+h2{font-size:12px;margin:22px 0 8px;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.card{background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:12px}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card h3{font-size:16.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;background:var(--surf2);color:var(--dim);border:1px solid var(--bd)}
+.pill.ok{background:#112e23;color:var(--ok);border-color:#1c4b39}
+.pill.bad{background:#34161c;color:#ff8a9e;border-color:#56222d}
+.stat{font-size:13px;color:var(--dim);line-height:1.5;word-break:break-word}
+.stat b{color:var(--txt)}
+.pb{height:7px;border-radius:99px;background:#ffffff14;margin:13px 0 7px;overflow:hidden}
+.pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .35s}
+.pb.job i{background:linear-gradient(90deg,#ff3b5c,#fb7185)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:12px}
+.kv{background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:10px 12px;text-decoration:none;color:inherit;display:block;transition:border-color .15s}
+a.kv:hover{border-color:#3f3f52}
+.kv small{display:block;font-size:11.5px;color:var(--dim);margin-bottom:2px}
+.kv b{font-size:18px;letter-spacing:-.02em}
+.kv.k b{color:var(--accent)}.kv.r b{color:var(--warn)}.kv.b b{color:var(--bm)}.kv.g b{color:var(--ok)}
+.paths{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin-top:10px;font-size:12.5px;color:var(--dim);align-items:baseline}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg);border:1px solid #22222e;padding:2px 6px;border-radius:6px;word-break:break-all;color:#e2e2ec}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:10px;padding:8px 13px;font:inherit;font-weight:600;font-size:13.5px;cursor:pointer;background:var(--surf2);color:var(--txt);text-decoration:none;transition:background .15s,border-color .15s}
+.btn:hover{background:#262634;border-color:#3c3c4f}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.p:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.48;cursor:default}
+.btn svg{width:15px;height:15px;flex:none}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);cursor:pointer;padding:4px 2px}
+.dirs{padding:4px 0}
+.dir{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 14px;color:var(--txt);text-decoration:none;border-bottom:1px solid #1f1f2b;transition:background .12s;font-size:14px}
+.dir:last-child{border-bottom:0}.dir:hover{background:#ffffff08}
+.dir .l{display:flex;align-items:center;gap:9px;min-width:0}
+.dir .l svg{width:16px;height:16px;color:var(--bm);flex:none}
+.dir .l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dir .c{color:var(--dim);font-size:12.5px;flex:none;background:var(--bg);padding:1px 8px;border-radius:99px;border:1px solid var(--bd)}
+.bmitem{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #1f1f2b;text-decoration:none;color:inherit;transition:background .12s}
+.bmitem:last-child{border-bottom:0}.bmitem:hover{background:#ffffff08}
+.bmitem .t{font:600 12px ui-monospace,Menlo,monospace;color:var(--bm);background:#11233a;padding:2px 7px;border-radius:6px;flex:none}
+.bmitem .m{min-width:0;flex:1}
+.bmitem .m strong{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bmitem .m small{color:var(--dim);font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd{display:block;padding:11px 12px;margin-top:8px;user-select:all;line-height:1.5}
+.warn{color:var(--warn)}
+.tabs2{display:flex;gap:6px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <img src="/icon.svg" alt="">
+      <div>
+        <h1>Video Browser</h1>
+        <small id="subtitle">Loading archive…</small>
+      </div>
+    </div>
+    <span class="ver" id="ver">—</span>
+  </header>
+
+  <div class="card" id="mainCard"><p class="stat">Connecting…</p></div>
+
+  <div class="toprow" style="margin-top:20px">
+    <h2 style="margin:0">Folders</h2>
+    <input id="dirSearch" type="search" placeholder="Filter folders…" style="background:var(--surf);border:1px solid var(--bd);color:var(--txt);border-radius:9px;padding:5px 10px;font:inherit;font-size:13px;max-width:200px">
+  </div>
+  <div class="card dirs" id="dirs" style="margin-top:8px"><p class="stat" style="padding:12px">Scanning…</p></div>
+
+  <div id="bmSection" hidden>
+    <h2>Recent Bookmarks</h2>
+    <div class="card dirs" id="bmList"></div>
+  </div>
+
+  <h2>Offline Thumbnail &amp; Visual Dedupe Prep</h2>
+  <div class="card">
+    <p class="stat">When your drive is attached to a computer with <code>ffmpeg</code>, pre-generate 320px JPEG thumbnails and frame-hash visual duplicates directly into the portable <code>.videobrowser/</code> index:</p>
+    <code class="cmd" id="laptopCmd">./videobrowser-linux-amd64 index --root /path/to/media --thumbs --visual-dedupe</code>
+    <div class="row">
+      <button class="btn" id="copyCmd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy command
+      </button>
+      <span class="stat" id="copyMsg"></span>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const nf = n => Number(n || 0).toLocaleString();
+const fsz = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(0) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB';
+const tfmt = s => (!isFinite(s) || s <= 0) ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const api = (u, body) => fetch(u, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.6-7.2c.7-.4.7-1.4 0-1.8L8.6 3.9C7.9 3.5 7 4 7 4.8z"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  dir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+};
+
+let timer, allDirs = [];
+
+function renderDirs() {
+  const q = $('#dirSearch').value.trim().toLowerCase();
+  const list = q ? allDirs.filter(x => x.path.toLowerCase().includes(q)) : allDirs;
+  $('#dirs').innerHTML = list.length
+    ? list.map(x => `<a class="dir" href="/review?view=grid&dir=${encodeURIComponent(x.path)}"><span class="l">${ICON.dir}<span>${esc(x.path)}</span></span><span class="c">${nf(x.count)}</span></a>`).join('')
+    : '<p class="stat" style="padding:12px">No matching folders.</p>';
+}
+$('#dirSearch').oninput = renderDirs;
+
+async function load() {
+  const d = await api('/api/status').catch(() => null);
+  if (!d) { $('#mainCard').innerHTML = '<p class="stat warn">Could not reach server.</p>'; return; }
+  const st = d.stats || {};
+  $('#ver').textContent = d.version && d.version !== 'dev' ? d.version : 'dev';
+  $('#subtitle').textContent = `${d.label} · ${d.flat ? 'flat moves' : 'preserve subdirs'} · ${d.pinOn ? 'PIN enabled' : 'open on LAN'}${d.scanning ? ` · scanning ${nf(d.found)}…` : ''}`;
+
+  const pct = st.total ? (st.seen / st.total * 100) : 0;
+  const j = d.job || {};
+  let dupHTML = '';
+  if (j.running) {
+    dupHTML = `<div class="pb job"><i style="width:${j.total ? Math.min(100, j.done / j.total * 100) : 8}%"></i></div>
+      <p class="stat">Duplicate scan: <b>${esc(j.stage)}</b> ${j.total ? nf(j.done) + ' / ' + nf(j.total) : ''} ${esc(j.msg || '')}</p>
+      <div class="row"><button class="btn" id="stopBtn">${ICON.stop} Stop scan</button></div>`;
+  } else {
+    if (j.error) dupHTML += `<p class="stat warn" style="margin-top:8px">Last scan error: ${esc(j.error)}</p>`;
+    if (d.dedupe) {
+      const dd = d.dedupe;
+      dupHTML += `<p class="stat" style="margin-top:10px">Last duplicate scan (${esc(new Date(dd.at).toLocaleString())}): <b>${dd.identical}</b> identical (${fsz(dd.reclaim)} reclaimable)${dd.sameVideo ? `, <b>${dd.sameVideo}</b> visual match` : ''}, <b>${dd.sameParams}</b> same length+res, <b>${dd.similarName}</b> similar name${dd.fullHash ? ' · SHA-256' : ' · sampled SHA-1'}.</p>`;
+    }
+  }
+
+  const mountPill = d.mounted ? '<span class="pill ok">Mounted</span>' : '<span class="pill bad">Unmounted</span>';
+  const rwPill = d.canWrite ? '' : '<span class="pill bad">Read-only</span>';
+  const layoutLabel = d.flat ? 'flat' : 'nested';
+
+  $('#mainCard').innerHTML = `
+    <div class="toprow">
+      <h3>${esc(d.label)} ${mountPill} ${rwPill}</h3>
+      ${d.diskTotal ? `<span class="stat">Free: <b>${fsz(d.diskFree)}</b> / ${fsz(d.diskTotal)}</span>` : ''}
+    </div>
+    <div class="paths">
+      <span>Kept (${layoutLabel})</span><code>${esc(d.keepDir)}</code>
+      <span>Removable (${layoutLabel})</span><code>${esc(d.rmDir)}</code>
+      <span>Index (${nf(st.thumbs)} thumbs)</span><code>${esc(d.indexPath)}</code>
+    </div>
+    ${d.scanError ? `<p class="stat warn" style="margin-top:8px">${esc(d.scanError)}</p>` : ''}
+    <div class="pb"><i style="width:${pct}%"></i></div>
+    <p class="stat"><b>${nf(st.seen)}</b> / ${nf(st.total)} reviewed (${pct.toFixed(0)}%) · ${fsz(st.totalBytes)}</p>
+    <div class="metrics">
+      <a class="kv" href="/review?filter=new"><small>Unseen</small><b>${nf((st.total || 0) - (st.seen || 0))}</b></a>
+      <a class="kv k" href="/review?view=grid&filter=fav"><small>Kept</small><b>${nf(st.kept)}</b></a>
+      <a class="kv r" href="/review?view=grid&filter=rm"><small>Removable</small><b>${nf(st.rm)}</b></a>
+      <a class="kv b" href="/review?view=grid&filter=bm"><small>Bookmarks</small><b>${nf(st.bookmarked)}</b></a>
+      <a class="kv g" href="/review?view=grid&filter=dup"><small>Duplicates</small><b>${nf(st.dup)}</b></a>
+    </div>
+    ${dupHTML}
+    <div class="row">
+      <a class="btn p" href="/review">${ICON.play} Swipe feed</a>
+      <a class="btn" href="/review?view=grid">${ICON.grid} Browse grid</a>
+      <button class="btn" id="dedupeBtn" ${j.running || !d.mounted ? 'disabled' : ''}>${ICON.dup} Find duplicates</button>
+      <label class="chk"><input type="checkbox" id="fullHashChk" ${d.fullHash ? 'checked' : ''}> Full SHA-256</label>
+      <button class="btn" id="rescanBtn" ${d.scanning || !d.mounted ? 'disabled' : ''}>${ICON.scan} Rescan</button>
+      <a class="btn" href="/api/report" download>${ICON.dl} Report</a>
+    </div>`;
+
+  allDirs = d.dirs || [];
+  renderDirs();
+
+  const dedupeBtn = $('#dedupeBtn');
+  if (dedupeBtn) dedupeBtn.onclick = async () => {
+    const r = await api('/api/dedupe/start', { fullHash: $('#fullHashChk').checked });
+    if (r.error) alert(r.error);
+    load();
+  };
+  const stopBtn = $('#stopBtn');
+  if (stopBtn) stopBtn.onclick = async () => { await api('/api/dedupe/stop', {}); load(); };
+  const rescanBtn = $('#rescanBtn');
+  if (rescanBtn) rescanBtn.onclick = async () => { await api('/api/rescan', {}); load(); };
+
+  clearTimeout(timer);
+  if (d.scanning || j.running) timer = setTimeout(load, 1500);
+}
+
+async function loadBookmarks() {
+  const j = await api('/api/bookmarks?withItems=1').catch(() => null);
+  const bms = (j && j.bookmarks) || [];
+  if (!bms.length) { $('#bmSection').hidden = true; return; }
+  $('#bmSection').hidden = false;
+  $('#bmList').innerHTML = bms.slice(0, 8).map(b =>
+    `<a class="bmitem" href="/review?id=${encodeURIComponent(b.itemId)}&t=${encodeURIComponent(b.t)}"><span class="t">${tfmt(b.t)}</span><span class="m"><strong>${esc(b.name)}</strong><small>${esc(b.note || b.rel)}</small></span></a>`
+  ).join('');
+}
+
+$('#copyCmd').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#laptopCmd').textContent.trim()); $('#copyMsg').textContent = 'Copied to clipboard'; }
+  catch { $('#copyMsg').textContent = 'Select and copy above'; }
+  setTimeout(() => { $('#copyMsg').textContent = ''; }, 2500);
+};
+
+load();
+loadBookmarks();
+</script>
+</body>
+</html>
